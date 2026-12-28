@@ -1,0 +1,35 @@
+// atto-cluster-benchmarks: Atto contract fixture — NOT_EXECUTED.
+//
+// The org language policy (README.md) names Rust and Atto as the only
+// implementation and testing languages. tests/model.rs carries the Rust
+// contract model; this file mirrors the same rules in Atto. The Atto
+// backend for this repo has not been verified yet, so every case here is
+// NOT_EXECUTED until a backend lands and this file actually runs. Skipped
+// cases never count as passing.
+use namespace cluster_benchmarks;
+
+// Positive: percentiles are monotonic in their rank — the p50 of a run
+// is never larger than its p95.
+pub fnc percentiles_monotonic(int p_low, int p_high) -> bool {
+  return p_low <= p_high;
+}
+
+// Positive: a regression needs BOTH a baseline and a threshold. Without
+// either, there is no verdict — never a silent pass or fail.
+pub fnc regression_flagged(int current, int baseline, int threshold_pct) -> bool {
+  if threshold_pct < 0; do return false; fi
+  if baseline < 0; do return false; fi
+  return current > baseline + (baseline * threshold_pct) / 100;
+}
+
+// Positive: a saturated run is flagged, not reported as latency. The
+// flag comes first; the latency number is secondary.
+pub fnc saturated(int at_capacity) -> bool {
+  return at_capacity == 1;
+}
+
+// Positive: hardware metadata is part of the run — a run without it is
+// not comparable and is rejected.
+pub fnc comparable_run(int has_hardware_metadata) -> bool {
+  return has_hardware_metadata == 1;
+}
