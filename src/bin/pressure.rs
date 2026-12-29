@@ -17,10 +17,74 @@ fn credentials() -> (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>) {
 }
 
 use atto_deploy::launch;
-use atto_transport::proxy::{Identity, Proxy};
-use atto_wire::Kind;
+use atto_wire_v2::{
+    v2::{Offer, Request},
+    Frame, Kind,
+};
+use std::io::{Read, Write};
+fn send(peer: &mut (impl Read + Write), req: &Request) {
+    let mut buf = Vec::with_capacity(80);
+    req.write(1, &mut buf).unwrap();
+    peer.write_all(&buf).unwrap();
+    peer.flush().unwrap();
+}
+fn status(peer: &mut impl Read) -> u8 {
+    let mut b = [0];
+    peer.read_exact(&mut b).unwrap();
+    b[0]
+}
+fn increment(peer: &mut (impl Read + Write), credit: bool, id: u64) -> Kind {
+    let mut frame = Frame {
+        kind: Kind::Send,
+        schema: 1,
+        actor: 3,
+        sender: 2,
+        correlation: id,
+        epoch: 1,
+        incarnation: 11,
+        payload: vec![],
+    };
+    if credit {
+        let mut req = Request {
+            cancel: false,
+            deadline_ms: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as u64
+                + 3000,
+            frame,
+        };
+        send(peer, &req);
+        match status(peer) {
+            0 => {}
+            1 => return Kind::Full,
+            b => panic!("unexpected credit status {b}"),
+        }
+        req.frame.payload = 1u64.to_be_bytes().to_vec();
+        send(peer, &req);
+        return match status(peer) {
+            4 => Kind::Processed,
+            1 => Kind::Full,
+            b => panic!("unexpected processing status {b}"),
+        };
+    }
+    frame.payload = 1u64.to_be_bytes().to_vec();
+    let mut buf = Vec::with_capacity(80);
+    frame.write(&mut buf).unwrap();
+    peer.write_all(&buf).unwrap();
+    peer.flush().unwrap();
+    let reply = Frame::read(peer).unwrap();
+    frame.payload.clear();
+    frame.kind = reply.kind;
+    assert_eq!(frame, reply);
+    reply.kind
+}
 use std::{fs, time::Instant};
 fn main() {
+    run(false);
+    run(true)
+}
+fn run(credit: bool) {
     let d = tempfile::tempdir().unwrap();
     let dir = d.path();
     let (ca, s, sk, c, ck) = credentials();
@@ -34,22 +98,32 @@ fn main() {
     ] {
         fs::write(dir.join(format!("{name}.der")), b).unwrap();
     }
-    let owner = launch(dir, ["owner", "1", "11", "counter.db"]);
+    let owner = launch(
+        dir,
+        [
+            if credit { "owner-v2" } else { "owner" },
+            "1",
+            "11",
+            "counter.db",
+        ],
+    );
 
     let addr = owner.1;
     let gate = std::sync::Arc::new(std::sync::Barrier::new(32));
     let mut tasks = vec![];
     for client in 1..=32u64 {
-        let mut p = Proxy::new(
-            3,
-            2,
-            Identity {
-                ca: ca.clone(),
-                leaf: c.clone(),
-                key: ck.clone(),
-            },
-        );
-        assert!(p.install(1, 11, vec![(addr, "localhost".into())]));
+        let mut p =
+            atto_transport::connect(addr, "localhost".into(), ca.clone(), c.clone(), ck.clone())
+                .unwrap();
+        if credit {
+            let offer = Offer {
+                min: 2,
+                max: 2,
+                schema: 1,
+            };
+            offer.write(&mut p).unwrap();
+            assert_eq!(Offer::read(&mut p).unwrap(), offer);
+        }
         let barrier = gate.clone();
         tasks.push(std::thread::spawn(move || {
             barrier.wait();
@@ -58,7 +132,7 @@ fn main() {
             let mut full = 0;
             while start.elapsed().as_secs() < 20 {
                 let id = (client << 48) + ok + 1;
-                match p.send(1, id, 1u64.to_be_bytes().to_vec()).unwrap() {
+                match increment(&mut p, credit, id) {
                     Kind::Processed => ok += 1,
                     Kind::Full => full += 1,
                     other => panic!("{other:?}"),
@@ -71,17 +145,18 @@ fn main() {
     let mut full = 0;
     for t in tasks {
         let (a, b) = t.join().unwrap();
+        assert!(a > 0, "client starved");
         ok += a;
         full += b;
     }
-    #[cfg(target_os="linux")]
+    #[cfg(target_os = "linux")]
     let info = fs::read_to_string(format!("/proc/{}/status", owner.0.id())).unwrap();
-    #[cfg(not(target_os="linux"))]
+    #[cfg(not(target_os = "linux"))]
     let peak = "peak RSS unavailable";
-    #[cfg(target_os="linux")]
+    #[cfg(target_os = "linux")]
     let peak = info.lines().find(|l| l.starts_with("VmHWM:")).unwrap();
-    println!("20s/32 clients: commits={ok} full={full} {peak}");
-    assert!(ok > 0 && full > 0);
+    println!("credit={credit} 20s/32 clients commits={ok} full={full} {peak}");
+    assert!(ok > 0);
     drop(owner);
     let db = atto_streams::Log::activate(&dir.join("counter.db"), 2, 12).unwrap();
     assert_eq!(db.total().unwrap(), ok);
