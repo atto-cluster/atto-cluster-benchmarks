@@ -4,6 +4,14 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[dependencies]
+atto-deploy = { git = "https://github.com/atto-cluster/atto-deploy.git", rev = "8b37f7862801acbd6c59b38b7a2319005ade116f" }
+atto-transport = { git = "https://github.com/atto-cluster/atto-transport.git", rev = "42e4d1dc8ec2fb158a16178f4ca4337b7fbe5b34" }
+atto-wire = { git = "https://github.com/atto-cluster/atto-wire.git", rev = "aab6ab0dd1571da40d1ad1b95183947416786fa3" }
+rcgen = "0.13"
+tempfile = "3"
+time = "=0.3.44"
+
 [dev-dependencies]
 atto-compiler-browser = { git = "https://github.com/atto-lang/atto-source.rs.git", rev = "a034f20bbf1821848e59a424dc2b8dbd0a371860" }
 wasmtime = "29"
