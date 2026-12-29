@@ -33,7 +33,7 @@ fn status(peer: &mut impl Read) -> u8 {
     peer.read_exact(&mut b).unwrap();
     b[0]
 }
-fn increment(peer: &mut (impl Read + Write), credit: bool, id: u64) -> Kind {
+fn increment(peer: &mut (impl Read + Write), credit: u8, id: u64) -> Kind {
     let mut frame = Frame {
         kind: Kind::Send,
         schema: 1,
@@ -44,7 +44,7 @@ fn increment(peer: &mut (impl Read + Write), credit: bool, id: u64) -> Kind {
         incarnation: 11,
         payload: vec![],
     };
-    if credit {
+    if credit != 0 {
         let mut req = Request {
             cancel: false,
             deadline_ms: std::time::SystemTime::now()
@@ -54,11 +54,13 @@ fn increment(peer: &mut (impl Read + Write), credit: bool, id: u64) -> Kind {
                 + 3000,
             frame,
         };
-        send(peer, &req);
-        match status(peer) {
-            0 => {}
-            1 => return Kind::Full,
-            b => panic!("unexpected credit status {b}"),
+        if credit == 1 {
+            send(peer, &req);
+            match status(peer) {
+                0 => {}
+                1 => return Kind::Full,
+                b => panic!("unexpected credit status {b}"),
+            }
         }
         req.frame.payload = 1u64.to_be_bytes().to_vec();
         send(peer, &req);
@@ -81,10 +83,11 @@ fn increment(peer: &mut (impl Read + Write), credit: bool, id: u64) -> Kind {
 }
 use std::{fs, time::Instant};
 fn main() {
-    run(false);
-    run(true)
+    run(0);
+    run(1);
+    run(2)
 }
-fn run(credit: bool) {
+fn run(credit: u8) {
     let d = tempfile::tempdir().unwrap();
     let dir = d.path();
     let (ca, s, sk, c, ck) = credentials();
@@ -101,7 +104,7 @@ fn run(credit: bool) {
     let owner = launch(
         dir,
         [
-            if credit { "owner-v2" } else { "owner" },
+            if credit != 0 { "owner-v2" } else { "owner" },
             "1",
             "11",
             "counter.db",
@@ -115,7 +118,7 @@ fn run(credit: bool) {
         let mut p =
             atto_transport::connect(addr, "localhost".into(), ca.clone(), c.clone(), ck.clone())
                 .unwrap();
-        if credit {
+        if credit != 0 {
             let offer = Offer {
                 min: 2,
                 max: 2,

@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: atto-cluster/atto-node
-          ref: 330d09ff21e44c131805a66be9cc18653aac0be1
+          ref: 6cdacbe969998a1ef2f56d64fb0764983eab3396
           path: daemon
           persist-credentials: false
       - run: cargo build --manifest-path daemon/Cargo.toml --bin atto-node
