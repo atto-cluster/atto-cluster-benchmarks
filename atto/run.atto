@@ -1,0 +1,41 @@
+import percentiles_monotonic from "./cluster_benchmarks.atto";
+import regression_flagged from "./cluster_benchmarks.atto";
+import saturated from "./cluster_benchmarks.atto";
+import comparable_run from "./cluster_benchmarks.atto";
+
+pub fnc b1(): int {
+  if percentiles_monotonic(50, 95) { return 1; }
+  return 0;
+}
+pub fnc b2(): int {
+  if percentiles_monotonic(95, 50) { return 0; }
+  return 2;
+}
+pub fnc b3(): int {
+  if regression_flagged(200, 100, 50) { return 4; }
+  return 0;
+}
+pub fnc b4(): int {
+  if regression_flagged(100, 100, -1) { return 0; }
+  return 8;
+}
+pub fnc b5(): int {
+  if saturated(1) { return 16; }
+  return 0;
+}
+pub fnc b6(): int {
+  if saturated(0) { return 0; }
+  return 32;
+}
+pub fnc b7(): int {
+  if comparable_run(1) { return 64; }
+  return 0;
+}
+pub fnc b8(): int {
+  if comparable_run(0) { return 0; }
+  return 128;
+}
+
+pub fnc main(): int {
+  return b1() + b2() + b3() + b4() + b5() + b6() + b7() + b8();
+}
