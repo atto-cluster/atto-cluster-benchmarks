@@ -1,0 +1,22 @@
+name: Cluster integration
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: atto-cluster/atto-node
+          ref: e788703821c6ec3f9a70d71bc12b8183e4eab306
+          path: daemon
+          persist-credentials: false
+      - run: cargo build --manifest-path daemon/Cargo.toml --bin atto-node
+      - run: cargo run --bin live
+        env:
+          ATTO_NODE: ${{ github.workspace }}/daemon/target/debug/atto-node
