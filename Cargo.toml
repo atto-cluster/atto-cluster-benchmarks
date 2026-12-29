@@ -12,6 +12,8 @@ rcgen = "0.13"
 tempfile = "3"
 time = "=0.3.44"
 
+atto-streams = { git = "https://github.com/atto-cluster/atto-streams.git", rev = "dd74f7ffd5b3206ce4c723a89416a273d6f80366" }
+
 [dev-dependencies]
 atto-compiler-browser = { git = "https://github.com/atto-lang/atto-source.rs.git", rev = "a034f20bbf1821848e59a424dc2b8dbd0a371860" }
 wasmtime = "29"
