@@ -13,10 +13,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: atto-cluster/atto-node
-          ref: e788703821c6ec3f9a70d71bc12b8183e4eab306
+          ref: da1db7e5e8eeb42bf02fbe3d1e1e018e0151abdf
           path: daemon
           persist-credentials: false
       - run: cargo build --manifest-path daemon/Cargo.toml --bin atto-node
       - run: cargo run --bin live
+        env:
+          ATTO_NODE: ${{ github.workspace }}/daemon/target/debug/atto-node
+      - run: cargo run --bin pressure
         env:
           ATTO_NODE: ${{ github.workspace }}/daemon/target/debug/atto-node
