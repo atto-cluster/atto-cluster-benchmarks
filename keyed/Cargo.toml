@@ -1,0 +1,15 @@
+[package]
+name = "keyed_bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+atto-consensus = { git = "https://github.com/atto-cluster/atto-consensus.git", rev = "d50355524bdc67c3546c1fb9ae3e1ca136bc35ec" }
+
+[features]
+lab = []
+
+[dev-dependencies]
+rcgen = "0.13"
+tempfile = "3"
