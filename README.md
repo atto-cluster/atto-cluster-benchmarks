@@ -94,3 +94,38 @@ Support ZeroMQ-inspired brokerless direct messaging, optional active-active live
 ## Mandatory deployment portability: OCI optional
 
 Native host processes on bare metal and VMs, OCI containers, and mixed native/container clusters are first-class deployment modes. Docker, Kubernetes and containerd are optional, never prerequisites. Use identical wire protocols, logical identities, discovery, supervision and consensus semantics. Explicitly configure endpoints, credentials, persistent storage and resource limits; fail closed if required isolation is unavailable. Qualify native-only, OCI-only and mixed multi-process deployments, including restart and recovery. Only Rust and Atto are approved for implementation and executable testing. These are acceptance requirements, not verified support.
+
+## Three-group committed latency
+
+Use a dedicated, disposable three-group deployment of
+[the keyed quorum daemon](https://github.com/atto-cluster/atto-consensus/tree/d50355524bdc67c3546c1fb9ae3e1ca136bc35ec).
+Choose a tenant and use namespace `benchmark` and actor type `Fold`.
+Keep the same public inventory and app credential on the measurement host.
+The command needs no operator key. Each run permanently registers one
+identity per home group, consuming one of eight slots. Allocate a fresh
+positive run ID and run only one benchmark at a time.
+
+```
+cargo run --release --manifest-path keyed/Cargo.toml -- field /path/to/config 1 1000
+```
+
+Field mode checks that the 15 configured voter addresses resolve to
+distinct non-loopback IPs. This does not prove machine or regional diversity.
+Record the actual topology, resource limits, versions, persistence layer and
+network conditions alongside the output. Lab mode accepts loopback only.
+Use numeric addresses to avoid resolution changes. Never benchmark a
+production tenant.
+
+The preflight requires an absent identity in every group. Three concurrent
+clients each warm one actor with eight committed deliveries and measure
+32 to 10,000 sequential requests per group. Every call validates the full
+receipt identity, sequence, generation and expected Fold state. After the
+timed interval each worker checks a nonzero input and a duplicate. The
+aggregate rate uses the earliest start and latest end. The report includes
+nearest-rank latency in nanoseconds, new connections during measurement
+and client process high-water RSS when available. Retries count toward
+latency. The CLI exits on any unexpected response or missing commit.
+
+The Three-group committed latency job runs a 384-delivery loopback sample
+using the debug build, then verifies that reusing the run ID is rejected.
+CI timing is diagnostic and is not a performance threshold.
